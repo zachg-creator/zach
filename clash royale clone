@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Mini Royale</title>
+<style>
+body { margin:0; background:#1a1a1a; color:white; font-family:sans-serif; }
+canvas { display:block; margin:auto; background:#2c7be5; }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = 800;
+canvas.height = 500;
+
+let elixir = 5;
+let maxElixir = 10;
+let selectedCard = null;
+let units = [];
+
+const cards = [
+  { name:"Soldier", cost:2, hp:60, dmg:6, speed:1 },
+  { name:"Tank", cost:4, hp:160, dmg:4, speed:0.6 },
+  { name:"Runner", cost:3, hp:45, dmg:5, speed:1.6 }
+];
+
+const towers = {
+  player: { x: 100, y: 250, hp: 400 },
+  enemy: { x: 700, y: 250, hp: 400 }
+};
+
+// Elixir regen
+setInterval(() => {
+  if (elixir < maxElixir) elixir += 1;
+}, 2000);
+
+canvas.addEventListener("click", e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  // Card selection
+  cards.forEach((c, i) => {
+    if (x > 150 + i*170 && x < 300 + i*170 && y > 420) {
+      if (elixir >= c.cost) selectedCard = c;
+    }
+  });
+
+  // Deploy
+  if (selectedCard && x < canvas.width / 2 && y < 400) {
+    elixir -= selectedCard.cost;
+    units.push({
+      x: x,
+      y: y,
+      hp: selectedCard.hp,
+      dmg: selectedCard.dmg,
+      speed: selectedCard.speed,
+      side: "player"
+    });
+    selectedCard = null;
+  }
+});
+
+function spawnEnemy() {
+  const c = cards[Math.floor(Math.random() * cards.length)];
+  units.push({
+    x: towers.enemy.x,
+    y: towers.enemy.y + (Math.random()*80 - 40),
+    hp: c.hp,
+    dmg: c.dmg,
+    speed: c.speed,
+    side: "enemy"
+  });
+}
+
+setInterval(spawnEnemy, 3000);
+
+function update() {
+  units.forEach(u => {
+    const dir = u.side === "player" ? 1 : -1;
+    u.x += u.speed * dir;
+
+    const enemyTower = u.side === "player" ? towers.enemy : towers.player;
+    if (Math.abs(u.x - enemyTower.x) < 20) {
+      enemyTower.hp -= u.dmg * 0.1;
+    }
+  });
+
+  // Unit vs unit
+  units.forEach(a => {
+    units.forEach(b => {
+      if (a.side !== b.side && Math.hypot(a.x - b.x, a.y - b.y) < 15) {
+        a.hp -= b.dmg * 0.2;
+        b.hp -= a.dmg * 0.2;
+      }
+    });
+  });
+
+  units = units.filter(u => u.hp > 0);
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // River
+  ctx.fillStyle = "#1f5eff";
+  ctx.fillRect(canvas.width/2 - 10, 0, 20, canvas.height);
+
+  // Towers
+  ctx.fillStyle = "white";
+  ctx.fillRect(towers.player.x - 15, towers.player.y - 40, 30, 80);
+  ctx.fillRect(towers.enemy.x - 15, towers.enemy.y - 40, 30, 80);
+
+  ctx.fillText("HP: " + Math.floor(towers.player.hp), 40, 20);
+  ctx.fillText("HP: " + Math.floor(towers.enemy.hp), 650, 20);
+
+  // Units
+  units.forEach(u => {
+    ctx.fillStyle = u.side === "player" ? "cyan" : "red";
+    ctx.beginPath();
+    ctx.arc(u.x, u.y, 8, 0, Math.PI*2);
+    ctx.fill();
+
+    // HP bar
+    ctx.fillStyle = "red";
+    ctx.fillRect(u.x - 10, u.y - 14, 20, 3);
+    ctx.fillStyle = "lime";
+    ctx.fillRect(u.x - 10, u.y - 14, 20 * (u.hp / 160), 3);
+  });
+
+  // UI
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 400, canvas.width, 100);
+
+  ctx.fillStyle = "purple";
+  ctx.fillText("Elixir: " + elixir, 20, 420);
+
+  cards.forEach((c, i) => {
+    ctx.fillStyle = "gray";
+    ctx.fillRect(150 + i*170, 430, 120, 50);
+    ctx.fillStyle = "white";
+    ctx.fillText(c.name, 160 + i*170, 450);
+    ctx.fillText("Cost: " + c.cost, 160 + i*170, 465);
+  });
+
+  if (towers.enemy.hp <= 0) {
+    ctx.fillStyle = "yellow";
+    ctx.fillText("YOU WIN!", 360, 250);
+  }
+  if (towers.player.hp <= 0) {
+    ctx.fillStyle = "red";
+    ctx.fillText("YOU LOSE!", 360, 250);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
